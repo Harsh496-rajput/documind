@@ -1,0 +1,46 @@
+from flask import Flask, request, jsonify
+from pypdf import PdfReader
+from io import BytesIO
+import re
+app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 4 * 1024 * 1024
+
+def extract_fields(text):
+    patterns = {
+        'invoice_number': r'(?im)\binvoice\s*(?:number|no\.?|#)\s*[:#]?\s*([\w/-]+)',
+        'date': r'(?im)\b(?:invoice date|date)\s*:?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})',
+        'gstin': r'(?i)\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]\b',
+        'total': r'(?im)^\s*(?:grand total|amount due|total payable|total)\s*:?\s*(?:INR|USD|Rs\.?|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)\s*$',
+        'email': r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b'
+    }
+    result = {}
+    for key, pattern in patterns.items():
+        match = re.search(pattern, text)
+        result[key] = (match.group(1) if match.lastindex else match.group()) if match else ''
+    return result
+
+@app.errorhandler(413)
+def too_large(error):
+    return jsonify(error='File exceeds upload limit'), 413
+
+@app.post('/api/extract')
+def extract():
+    f = request.files.get('file')
+    if not f:
+        return jsonify(error='Select a PDF'), 400
+    data = f.read()
+    if not data.startswith(b'%PDF-'):
+        return jsonify(error='Invalid PDF'), 400
+    try:
+        reader = PdfReader(BytesIO(data))
+        if reader.is_encrypted or len(reader.pages) > 50:
+            return jsonify(error='Encrypted PDFs and PDFs over 50 pages are unsupported'), 400
+        text = '\n'.join(page.extract_text() or '' for page in reader.pages)
+        if not text.strip():
+            return jsonify(error='No selectable text; OCR is not supported'), 422
+        return jsonify(fields=extract_fields(text), pages=len(reader.pages), text=text[:100000])
+    except Exception:
+        return jsonify(error='Unable to read this PDF'), 422
+
+if __name__ == '__main__':
+    app.run(port=8000)
