@@ -28,7 +28,9 @@ def extract():
     f = request.files.get('file')
     if not f:
         return jsonify(error='Select a PDF'), 400
-    data = f.read()
+    data = f.read(3_000_001)
+    if len(data) > 3_000_000:
+        return jsonify(error='PDF exceeds 3 MB limit'), 413
     if not data.startswith(b'%PDF-'):
         return jsonify(error='Invalid PDF'), 400
     try:
