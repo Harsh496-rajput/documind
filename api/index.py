@@ -7,7 +7,7 @@ app.config['MAX_CONTENT_LENGTH'] = 4 * 1024 * 1024
 
 def extract_fields(text):
     patterns = {
-        'invoice_number': r'(?im)\binvoice\s*(?:number|no\.?|#)\s*[:#]?\s*([\w/-]+)',
+        'invoice_number': r'(?im)\binvoice[^\S\r\n]*(?:number\b|no\b\.?|#)[^\S\r\n]*[:#]?[^\S\r\n]*([\w/-]+)',
         'date': r'(?im)\b(?:invoice date|date)\s*:?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})',
         'gstin': r'(?i)\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]\b',
         'total': r'(?im)^\s*(?:grand total|amount due|total payable|total)\s*:?\s*(?:INR|USD|Rs\.?|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)\s*$',
