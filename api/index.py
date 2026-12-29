@@ -10,11 +10,19 @@ def extract_fields(text):
         'invoice_number': r'(?im)\binvoice[^\S\r\n]*(?:number\b|no\b\.?|#)[^\S\r\n]*[:#]?[^\S\r\n]*([\w/-]+)',
         'date': r'(?im)^[ \t]*date[ \t]*:?[ \t]*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})\b',
         'gstin': r'(?i)\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]\b',
-        'total': r'(?im)^\s*(?:grand total|amount due|total payable|total)\s*:?\s*(?:INR|USD|Rs\.?|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)\s*$',
+        'total': r'(?im)^[ \t]*(grand[ \t]+total|amount[ \t]+due|total[ \t]+payable|total)[ \t]*:?[ \t]*(?:INR|USD|Rs\.?|₹|\$)?[ \t]*(\d+(?:,\d+)*(?:\.\d{1,2})?)[ \t]*\r?$',
         'email': r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b'
     }
     result = {}
     for key, pattern in patterns.items():
+        if key == 'total':
+            # A partial amount due can differ from the full invoice total.
+            priority = ['grand total', 'total payable', 'amount due', 'total']
+            matches = re.finditer(pattern, text)
+            best = min(matches, default=None, key=lambda m: priority.index(
+                ' '.join(m.group(1).lower().split())))
+            result[key] = best.group(2) if best else ''
+            continue
         if key == 'date':
             # Prefer the labeled issue date even when a different date is listed first.
             match = re.search(r'(?im)\binvoice[ \t]+date[ \t]*:?[ \t]*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})\b', text)
