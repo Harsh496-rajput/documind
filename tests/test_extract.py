@@ -33,5 +33,19 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(extract_fields('  Date : 2026-12-28')['date'], '2026-12-28')
 
 
+    def test_grand_total_has_priority_over_earlier_amounts(self):
+        text = 'Total: 1000\nAmount Due: 200\nGRAND   TOTAL: ₹1,180.00'
+        self.assertEqual(extract_fields(text)['total'], '1,180.00')
+
+    def test_payable_and_currency_fallbacks(self):
+        text = 'Total: 5\r\nTotal Payable: Rs. 1,02,300.50\r\n'
+        self.assertEqual(extract_fields(text)['total'], '1,02,300.50')
+        self.assertEqual(extract_fields('Amount due: $12.35')['total'], '12.35')
+
+    def test_empty_total_cannot_consume_an_unrelated_line(self):
+        for text in ('Total:\n1234', 'Total: ,,,', 'Subtotal: 500'):
+            self.assertEqual(extract_fields(text)['total'], '')
+
+
 if __name__ == '__main__':
     unittest.main()
