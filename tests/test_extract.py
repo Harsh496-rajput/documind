@@ -20,5 +20,18 @@ class ExtractionTests(unittest.TestCase):
             self.assertEqual(fields['invoice_number'], '42/B')
 
 
+    def test_invoice_date_has_priority(self):
+        fields = extract_fields('Due Date: 01/02/2027\nDate: 30/12/2026\nInvoice Date: 29/12/2026')
+        self.assertEqual(fields['date'], '29/12/2026')
+
+    def test_unrelated_dates_do_not_become_invoice_dates(self):
+        for text in ('Delivery Date: 01/01/2027', 'Due Date: 01/01/2027', 'Date:\n2027-01-01'):
+            with self.subTest(text=text):
+                self.assertEqual(extract_fields(text)['date'], '')
+
+    def test_standalone_date_fallback(self):
+        self.assertEqual(extract_fields('  Date : 2026-12-28')['date'], '2026-12-28')
+
+
 if __name__ == '__main__':
     unittest.main()
